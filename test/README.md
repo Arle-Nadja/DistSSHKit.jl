@@ -39,7 +39,7 @@ test/
   version.jl       # Project.toml version text
   state.jl         # CLI entry and env
   subprocess.jl    # child exit codes
-  ssh_opts.jl      # DISTRIBUTED_SSH_OPTS
+  ssh_opts.jl      # DISTSSH_SSH_OPTS
   Project.toml
 ```
 

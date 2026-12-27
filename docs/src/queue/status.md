@@ -61,7 +61,7 @@ product flag.
 
 ## cancel
 
-`:queued` is dropped. `:running` uses DistSSHKit `terminate_run!` when
+`:queued` is dropped. `:running` uses DistSSHKit `cancel!` when
 the live `run_dir` is known (or a recorded artifact sidecar can be
 resolved). Queue does not allocate a normal job's `output_dir` at
 start. Finished rows and unknown ids print

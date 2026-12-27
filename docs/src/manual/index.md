@@ -182,7 +182,7 @@ Worker `addprocs` stays sequential.
   `--bind-to` on localhost and remotes; other Distributed jobs on the same
   login can match). `--delete` removes the remote project tree
 - Detached `execute!(…; job_id=)` is a different contract: `pkill` only
-  argv containing `distsshkit-job:<id>` ([`terminate!`](@ref)). Go slots
+  argv containing `distsshkit-job:<id>` ([`cancel!`](@ref)). Go slots
   `-L` a no-op file of that name so the script still runs; drive workers
   get `--eval=#distsshkit-job:<id>`
 

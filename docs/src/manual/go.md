@@ -133,7 +133,7 @@ pass an explicit `--output-dir` / `output_dir=`.
 ## `job_id`
 
 `execute!(:go, …; job_id=)` and `ENV["DISTSSHKIT_JOB_ID"]` tag each slot so
-[`terminate!`](@ref) / [`terminate_run!`](@ref) can
+[`cancel!`](@ref) can
 `pkill -f distsshkit-job:<id>`
 without matching other Julias. The tag is a no-op `-L` file named
 `distsshkit-job:<id>` in the slot directory; the user script remains

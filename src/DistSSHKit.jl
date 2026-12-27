@@ -88,30 +88,9 @@ end
 _adopt!(DistSSHRun)
 _adopt!(DistSSHQueue)
 
-# Internal names kept so existing `DistSSHKit.name` calls still resolve.
-# Not a user promise. Not exported.
-const _QUALIFIED = (
-    :KIT_PROGRESS,
-    :KIT_PROGRESS_SUSPEND,
-    :CliSharedFlags,
-    :KitProgressState,
-    :apply_shared_cli_flags!,
-    :close_log_file,
-    :get_local_git_hash,
-    :kit_job_mark_comment,
-    :kit_job_pkill_pattern,
-    :kit_progress_done!,
-    :kit_progress_latest,
-    :kit_verbosity,
-    :resolve_distributed_output_dir!,
-    :set_kit_verbosity!,
-    :setup_cli_host_token,
-)
-
-for _n in _QUALIFIED
-    isdefined(@__MODULE__, _n) && continue
-    _bind!(DistSSHRun, _n; export_name = false)
-end
+# The bundled drive demos call this public Run helper through the active
+# package. It is qualified only, not part of the exported surface.
+import DistSSHRun: resolve_output_dir!
 
 function _project_version()::VersionNumber
     root = pkgdir(@__MODULE__)
@@ -324,7 +303,7 @@ const _Route = Union{
 
 """Insert `--help` where that verb already looks for it.
 
-`submit go|ride|drive` keeps the kind in front of `--help`. That matches
+`submit go|drive` keeps the kind in front of `--help`. That matches
 DistSSHQueue.`_help_command_argv`. The kinds are `KIT_EXECUTE_KINDS`,
 public since DistSSHQueue 0.9.10 and not exported. The compat floor is
 0.9.9, where the same binding exists and is not public.

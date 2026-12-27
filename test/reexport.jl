@@ -132,8 +132,6 @@ const _KNOWN_KIT_EXPORTS = Set(
         :stored_path,
         :submit!,
         :sync!,
-        :terminate!,
-        :terminate_run!,
         :worker_pmap,
         :worker_seed,
     )
@@ -168,6 +166,18 @@ const _KNOWN_KIT_EXPORTS = Set(
     @test !isdefined(DistSSHKit, :_juliaup_default_channel_from_status)
     @test DistSSHKit.go! === DistSSHRun.go!
     @test DistSSHKit.submit! === DistSSHQueue.submit!
+    @test DistSSHKit.cancel! === DistSSHRun.cancel! === DistSSHQueue.cancel!
+    @test hasmethod(DistSSHKit.cancel!, Tuple{DistSSHQueue.Queue, String})
+    @test hasmethod(DistSSHKit.cancel!, Tuple{DistSSHRun.DetachedProcess})
+    @test hasmethod(DistSSHKit.cancel!, Tuple{String})
+    @test DistSSHKit.resolve_output_dir! === DistSSHRun.resolve_output_dir!
+    mktempdir() do d
+        withenv("DISTSSH_OUTPUT_DIR" => nothing) do
+            out = DistSSHKit.resolve_output_dir!(String[], joinpath(d, "out"))
+            @test out == ENV["DISTSSH_OUTPUT_DIR"]
+            @test isdir(out)
+        end
+    end
 end
 
 module _AdoptClashQueued
@@ -176,16 +186,16 @@ module _AdoptClashQueued
 end
 
 module _AdoptClashQualified
-    function kit_verbosity() end
-    export kit_verbosity
+    function resolve_output_dir!() end
+    export resolve_output_dir!
 end
 
 @testset "adopt name clash" begin
     before_names = Set(names(DistSSHKit))
     before_from = copy(DistSSHKit._FROM)
     @test haskey(DistSSHKit._FROM, :submit!)
-    @test !haskey(DistSSHKit._FROM, :kit_verbosity)
-    @test isdefined(DistSSHKit, :kit_verbosity)
+    @test !haskey(DistSSHKit._FROM, :resolve_output_dir!)
+    @test isdefined(DistSSHKit, :resolve_output_dir!)
 
     queued = try
         DistSSHKit._adopt!(_AdoptClashQueued)
@@ -208,9 +218,9 @@ end
     end
     @test qualified isa ErrorException
     if qualified isa ErrorException
-        @test occursin("`kit_verbosity`", qualified.msg)
+        @test occursin("`resolve_output_dir!`", qualified.msg)
         @test occursin(string(nameof(_AdoptClashQualified)), qualified.msg)
-        owner = nameof(Base.binding_module(DistSSHKit, :kit_verbosity))
+        owner = nameof(Base.binding_module(DistSSHKit, :resolve_output_dir!))
         @test occursin(string(owner), qualified.msg)
     end
 
@@ -238,7 +248,5 @@ end
     end
     @test Set(n for n in names(DistSSHKit) if Base.isexported(DistSSHKit, n)) ==
         expected_exports
-    for n in DistSSHKit._QUALIFIED
-        @test isdefined(DistSSHKit, n)
-    end
+    @test !Base.isexported(DistSSHKit, :resolve_output_dir!)
 end

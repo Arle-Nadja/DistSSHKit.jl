@@ -3,8 +3,8 @@
 # Run's CLI scripts write these even when they were absent. `withenv` only
 # restores keys it was given, so name them here or `"1"` stays after the call.
 const _CLI_WRITTEN_KEYS = (
-    "DISTSSH_CLI_SUBCOMMAND_DONE",
-    "DISTRIBUTED_PROJECT_ROOT",
+    "DISTSSH_INTERNAL_CLI_SUBCOMMAND_DONE",
+    "DISTSSH_PROJECT_ROOT",
     "DIST_SSH_KIT_CLI_INCLUDE",
 )
 

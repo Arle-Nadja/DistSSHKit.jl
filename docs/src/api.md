@@ -49,7 +49,7 @@ kit_run_result
 result_provenance
 DistSSHRun.result_run_dir
 DistSSHRun.result_content_tree_hash
-DistSSHRun.result_remote_run_id
+DistSSHRun.result_ship_id
 DistSSHRun.ship_tree!
 DistSSHRun.ShipTreeResult
 DistSSHRun.remote_script_path
@@ -173,7 +173,7 @@ zero.
 CLI `hostinfo` prints identity / RAM / CPU / OS / Julia. Collection is
 in DistSSHBase (`HostFacts`; public, not reexported). DistSSHRun
 `print_hostinfo` is public and is not reexported. Queue has no
-`hostinfo`. go / drive / ride do not infer `:N`. `go --repeat` may still
+`hostinfo`. go / drive do not infer `:N`. `go --repeat` may still
 list bare pool hosts (omit `:N` = uncapped).
 
 ```@docs
@@ -191,13 +191,13 @@ PipelineResult
 DistSSHRun.report_pipeline_errors
 ```
 
-`print_ride`, `print_pool`, and `report_pipeline_errors` are
+`print_pool` and `report_pipeline_errors` are
 public on DistSSHRun and are not reexported.
 
 ## Machine tokens — `N*host` and head counts
 
 [`host_tokens`](@ref) rebuilds `execute!` token strings from
-`parse_go_args` / `parse_drive_args`. Go and ride keep parser strings;
+`parse_go_args` / `parse_drive_args`. Go keeps parser strings;
 drive emits `N*host` for remotes only (head workers use `--head-workers`,
 not tokens). [`is_parent_host_name`](@ref) is the `parent` label on
 `hostinfo` / `pool` / `up`, not a placement token on go / drive.
@@ -214,28 +214,27 @@ one result type, instead of branching on `kind` yourself.
 
 ```julia
 execute!(:go, "job.jl", String[]; head_slots=2, args=["8"])
-execute!(:ride, "job.jl", String[]; head_workers=2)
 execute!(:drive, "job.jl", String[]; head_workers=2, args=["8"])
 wait(execute!(:go, "job.jl", String[]; head_slots=1, detached=true, args=["8"]))
 ```
 
 `detached=true`:
 
-- Spawns a child `julia -m` of `go` / `ride` / `drive` (not in-process
-  `go!` / `ride!` / `drive!`). When the chosen project's `[deps]` lists
+- Spawns a child `julia -m` of `go` / `drive` (not in-process
+  `go!` / `drive!`). When the chosen project's `[deps]` lists
   DistSSHKit, the child is `-m DistSSHKit`. Otherwise it is `-m DistSSHRun`.
   A Manifest-only or transitive name does not count.
 - Keywords are an allow-list; `yes` must stay `true`
 - Child stdio defaults to `kit.out` / `kit.err` in `run_dir`
 - [`DetachedProcess`](@ref) holds the `Base.Process`, `run_dir`, and artifact
   `output_dir` when known **before spawn**. Detached `:drive` without
-  `output_dir=` / inherited `DISTRIBUTED_OUTPUT_DIR` leaves `kp.output_dir`
+  `output_dir=` / inherited `DISTSSH_OUTPUT_DIR` leaves `kp.output_dir`
   as `nothing`. [`wait`](@ref) does **not** write back into `kp`; the
   resolved leaf is [`DistSSHJobResult`](@ref) `output_dir` (from `kit.result` /
   `run.toml`)
 - `wait` converts it to [`DistSSHJobResult`](@ref). If the child wrote `kit.result`,
   that file wins (including `go!` `failed_step`). Otherwise a non-zero child
-  exit yields `failed_step` `"go"` / `"ride"` / `"drive"` only. `wait(kp; timeout=N)`
+  exit yields `failed_step` `"go"` / `"drive"` only. `wait(kp; timeout=N)`
   returns `failed_step="hung"` / `exit_code=124` without killing the child
 
 ```@docs
@@ -250,8 +249,6 @@ detached_launch
 DetachedProcess
 wait(::DetachedProcess)
 kit_pid_file_running
-terminate!
-terminate_run!
 kit_result_from_dir
 drive_host_status
 DriveHostStatus
@@ -274,7 +271,7 @@ Each line is space-separated `key=value` fields after the event name.
   (`pending` / `running` / `ok` / `fail`), `done`, `total`, `t`
 - `done`: `kind`, optional `job`, `ok`, `done`, `total`, `t`
 
-`kind` is `go`, `ride`, or `drive`. `job=` is present only when `job_id` /
+`kind` is `go` or `drive`. `job=` is present only when `job_id` /
 `DISTSSH_JOB_ID` is set. Fields are not quoted; labels are chosen by the run
 (phase names or slot labels) and do not contain spaces.
 
@@ -283,9 +280,7 @@ Watchers can tail `kit.progress` (or the log next to it) and use
 `DISTSSH_PROGRESS=1` is `--progress` verbosity on the child, not a watcher.
 Slot-level `go` artifacts (`go_manifest.txt`, `{slot}/go.exitcode`) remain
 the source of truth for per-slot exit codes.
-`kit_progress_latest` stays on `DistSSHKit` for scripts that parse those
-lines; it is not exported. `parse_progress_line` and `kit_progress_phases`
-are DistSSHRun names and are not on DistSSHKit.
+Use `DistSSHRun.DistSSHBase.CLI.progress_latest` to parse the latest progress line.
 
 ### Helpers for detached runs
 
@@ -294,17 +289,9 @@ that runs many jobs.
 
 #### Still holding `DetachedProcess`
 
-[`terminate!`](@ref) with the default `interrupt_grace=0` SIGTERMs the
-child, waits `grace` for its `rmprocs` path, then SIGKILLs if needed, then
-`pkill`s only argv tagged with this run's `job_id`. A positive
-`interrupt_grace` sends SIGINT first and waits that many seconds: a
-`drive` child runs its Ctrl-C path (interrupt workers, `rmprocs`, exit
-130); a `go` or `ride` child is `julia -m` with exit-on-sigint, so SIGINT
-runs `atexit` and does not enter `catch` or `finally`. On Julia 1.13,
-a `drive` driver waiting in `pmap` does not run that path,
-and SIGTERM stops it. On Julia 1.14 the driver exits 130, but a worker
-can be removed before it sees the interrupt. `kp.process` is
-still a `Base.Process` if you need `kill` yourself.
+Call `cancel!(kp)` to stop a detached process. By default the controller
+sends SIGINT, waits 30 seconds by default, then escalates to SIGTERM
+and, if necessary, SIGKILL. Set `interrupt_grace=0` to start with SIGTERM.
 
 #### Sidecar files
 
@@ -321,7 +308,7 @@ On-disk contract:
 - `.kit.lock`: pid of the process holding the **artifact** dir. A second
   **process** against the same path raises `ArgumentError`. A lock left by a
   dead pid is reclaimed. Two in-process runs share a pid, so overlapping calls are also rejected:
-  `go!` / `drive!` / `ride!` / `pool!` / `setup!` / `sync!` /
+  `go!` / `drive!` / `pool!` / `setup!` / `sync!` /
   `instantiate!` / `collect!` / `push_cache!` / `pipeline!` (same-task nesting is ok).
 - `kit.out` / `kit.err`: detached child stdio when `stdout` / `stderr` were
   omitted (`run_dir`).
@@ -329,22 +316,21 @@ On-disk contract:
   Running is [`kit_pid_file_running`](@ref) (pid plus start).
   Removed on a normal
   finish. A leftover is SIGKILL / crash.
-- `kit.job`: `job_id` when set. [`terminate_run!`](@ref) uses it for
+- `kit.job`: `job_id` when set. [`cancel!`](@ref) uses it for
   tagged `pkill` after a restart.
 - `kit.hosts`: remote hosts this run started (one name per line), written
-  after workers join (`go` children, `drive` SSH joins, `ride` SSH
-  children). `terminate_run!` reaps these. Parent-only ride writes nothing.
-- `kit.hosts.status`: live per-host membership during `drive` / `ride` (`:joined` /
+  after workers join (`go` children or `drive` SSH joins). `cancel!` reaps these.
+- `kit.hosts.status`: live per-host membership during `drive` (`:joined` /
   `:alive` / `:left` / `:collect_pending`). Read with
   [`drive_host_status`](@ref). Not the post-run collect vector.
-  A second in-process `drive!` / `ride!` while the monitor is running throws.
+  A second in-process `drive!` while the monitor is running throws.
 - `kit.result`: TOML with the same fields as [`DistSSHJobResult`](@ref),
   including `hosts` (post-run collect, [`HostRunResult`](@ref) rows).
   Omitted when empty (`go`, or a `drive` that never collected). Read with
   [`kit_result_from_dir`](@ref). Missing while running or after a hard
   death.
 - `kit.progress`: `progress:` lines for watchers
-  (`kit_progress_latest`). Written even when `--no-log` skips
+  (`DistSSHRun.DistSSHBase.CLI.progress_latest`). Written even when `--no-log` skips
   `drive_*.log`.
 
 Together: running (`kit.pid` live and start matches, no result), finished
@@ -353,33 +339,27 @@ result).
 
 #### Handle gone
 
-[`terminate_run!`](@ref) reads `kit.pid` / `kit.job` / `kit.hosts` and uses
-the same signal-then-tagged-`pkill` sequence as [`terminate!`](@ref).
+`cancel!(run_dir; kind=kind)` reads `kit.pid` / `kit.job` / `kit.hosts` and uses
+the same signal-then-tagged-`pkill` sequence as `cancel!(kp)`.
 Without `job_id`, only the child pid is signaled.
 
 #### Before spawn
 
 - [`allocate_output_dir`](@ref): create a unique **artifact** directory under
-  `{script}/.distssh/<kind>/` for a later `output_dir=`. Omitted `go` /
-  `ride` default is still `{script}/.distssh/<kind>/<stem>_<UTC>/`.
+  `{script}/.distssh/<kind>/` for a later `output_dir=`. The `go` default is still `{script}/.distssh/<kind>/<stem>_<UTC>/`.
   Detached `drive` does not pin that path before spawn, so
-  `init_output_dir!` can set `DISTRIBUTED_OUTPUT_DIR`.
+  `init_output_dir!` can set `DISTSSH_OUTPUT_DIR`.
 - [`allocate_run_dir`](@ref): run bundle
   `{script}/.distssh/runs/<kind>/<stem>_<UTC>/` (`run.toml`, pid, stdio).
   Falls back to `{project}/.distssh/runs/…` then
   `tempdir()/distsshkit-runs/…` when the script directory is not writable.
 - [`execute_kwargs_from_parsed`](@ref): map `parse_go_args` /
-  `parse_drive_args` onto detached `execute!` keywords. Ride argv maps the same
-  way for `:ride`. Hosts stay in
-  [`host_tokens`](@ref); `:head_workers` is drive / ride `--head-workers`
-  when set; `:head_slots` is go `--head-slots`. `:log_dir` / `:head_workers`
-  are drive-only
-  except ride also takes `:spi_check` (default `false`).
-  `:mem_headroom` / `:parent_gb` are not accepted.
+  `parse_drive_args` onto detached `execute!` keywords. Hosts stay in
+  [`host_tokens`](@ref). Drive takes `:head_workers` and go takes `:head_slots`.
 - `job_id` (`execute!` keyword, or `ENV["DISTSSH_JOB_ID"]` for in-process
   `go!` / `drive!`): `job=<id>` on every `progress:` line. Drive workers get a
   comment-only `--eval=#distsshkit-job:<id>`; go slots `-L` a no-op file of
-  that name so the user script stays `PROGRAM_FILE`. [`terminate!`](@ref)
+  that name so the user script stays `PROGRAM_FILE`. [`cancel!`](@ref)
   `pkill`s that argv tag. Unset: tagging is off; teardown cannot be host-scoped.
 - `.kit.lock` in the resolved `output_dir`: a second run against the same
   directory raises `ArgumentError`. A lock left by a dead pid is reclaimed.
@@ -393,7 +373,7 @@ Exported so a rename is a Semver break, not a silent `DistSSHKit._…` change.
 callers that share this CLI. `parse_go_args` and `parse_drive_args` stay exported.
 
 Help and display helpers (`print_help_*`, `print_colored`,
-`print_pool`, `print_ride`, `show_go_usage`, `show_drive_usage`,
+`print_pool`, `show_go_usage`, `show_drive_usage`,
 `report_go_errors`, `report_run_errors`, `report_pipeline_errors`,
 `SPINNER_FRAMES`, `print_cli_error`) are public on DistSSHRun and are not
 reexported. Call them as `DistSSHRun.<name>`. `print_colored` is the public
