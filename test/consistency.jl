@@ -69,10 +69,8 @@
             ["help", "qhost", "size"], DistSSHQueue.main, ["size", "--help"];
             exit0 = false,
         )
+        @test Set(DistSSHQueue.KIT_EXECUTE_KINDS) == Set((:go, :drive))
         for kind in string.(DistSSHQueue.KIT_EXECUTE_KINDS)
-            # Run removed `ride`; Queue still lists it in `KIT_EXECUTE_KINDS` until
-            # a Queue lockstep PR drops `:ride` from submit kinds.
-            kind == "ride" && continue
             _test_same_page(
                 ["help", "submit", kind],
                 DistSSHQueue.main,

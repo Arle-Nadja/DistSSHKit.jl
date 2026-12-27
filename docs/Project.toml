@@ -8,8 +8,8 @@ DocumenterLandingPage = "1c52b33b-3e2f-4e99-b3b5-a6ad63f0d6d2"
 [sources]
 DistSSHKit = { path = ".." }
 # Same revs as the root project. See root `Project.toml` `[sources]`.
-DistSSHRun = { url = "https://github.com/yamanori99/DistSSHRun.jl", rev = "main" }
-DistSSHQueue = { url = "https://github.com/yamanori99/DistSSHQueue.jl", rev = "main" }
+DistSSHRun = { url = "https://github.com/yamanori99/DistSSHRun.jl", rev = "3d4efc45e9c12fd38436b86a220bb3bf5c7824b7" }
+DistSSHQueue = { url = "https://github.com/Arle-Nadja/DistSSHQueue.jl", rev = "44101e0b78bd74e3d9b9ef58e3371a400385d71b" }
 
 [compat]
 DistSSHQueue = "0.10.0"

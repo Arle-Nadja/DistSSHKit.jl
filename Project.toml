@@ -16,9 +16,9 @@ DistSSHRun = "b568025c-2759-4ef1-8b14-17d00e2cd000"
 
 [sources]
 # DistSSHRun 0.2.0 and DistSSHQueue 0.10.0 are not on General yet.
-# Keep git `main` until the 0.11.0 cut, then drop both `[sources]` entries.
-DistSSHRun = { url = "https://github.com/yamanori99/DistSSHRun.jl", rev = "main" }
-DistSSHQueue = { url = "https://github.com/yamanori99/DistSSHQueue.jl", rev = "main" }
+# Fork-only integration pins. Use the fix branch for upstream review.
+DistSSHRun = { url = "https://github.com/yamanori99/DistSSHRun.jl", rev = "3d4efc45e9c12fd38436b86a220bb3bf5c7824b7" }
+DistSSHQueue = { url = "https://github.com/Arle-Nadja/DistSSHQueue.jl", rev = "44101e0b78bd74e3d9b9ef58e3371a400385d71b" }
 
 [compat]
 DistSSHQueue = "0.10.0"

@@ -83,9 +83,6 @@ using Random
     # still reaches that page.
     withenv(DistSSHQueue.LOCAL_QUEUE_ENV => "1") do
         for kind in string.(DistSSHQueue.KIT_EXECUTE_KINDS)
-            # Run removed `ride`; Queue still lists it in `KIT_EXECUTE_KINDS` until
-            # a Queue lockstep PR drops `:ride` from submit kinds.
-            kind == "ride" && continue
             _test_same_page(
                 ["help", "submit", kind],
                 DistSSHQueue.main,
